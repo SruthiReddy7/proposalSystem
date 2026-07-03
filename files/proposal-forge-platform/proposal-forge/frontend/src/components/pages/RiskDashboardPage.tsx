@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import api from '@/lib/api';
+import { ShieldAlert, ShieldCheck, AlertTriangle, Info } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const MOCK_RISKS = {
+  risks: [
+    { id: 'R001', title: 'Scope creep & requirement changes', description: 'Client requirements may evolve during development', category: 'project', severity: 'high', probability: 75, impact: 80, riskScore: 60, mitigation: 'Formal change control process, signed-off SRS, sprint reviews with stakeholder sign-off', contingency: 'Change request buffer — 15% contingency in budget', owner: 'Project Manager', status: 'open' },
+    { id: 'R002', title: 'GPT API rate limits / cost overrun', description: 'OpenAI API rate limits and unpredictable costs at scale', category: 'technical', severity: 'high', probability: 60, impact: 70, riskScore: 42, mitigation: 'Caching layer (Redis), model fallback strategy (GPT-3.5 fallback), usage monitoring dashboard', contingency: 'Reserved $20K API contingency budget', owner: 'Tech Lead', status: 'open' },
+    { id: 'R003', title: 'Key personnel attrition', description: 'Loss of critical team members with domain knowledge', category: 'resource', severity: 'high', probability: 40, impact: 85, riskScore: 34, mitigation: 'Knowledge transfer protocols, comprehensive documentation, pair programming', contingency: 'Retention bonuses, bench capacity identified', owner: 'HR / PM', status: 'open' },
+    { id: 'R004', title: 'Data privacy & GDPR compliance', description: 'Client RFP data processed by AI may contain PII', category: 'compliance', severity: 'medium', probability: 50, impact: 90, riskScore: 45, mitigation: 'DPO review, data masking before AI processing, consent management, data retention policies', contingency: 'Legal review, GDPR audit scheduled Q2', owner: 'Security Lead', status: 'open' },
+    { id: 'R005', title: 'Third-party API deprecation', description: 'OpenAI or other critical APIs deprecate models or endpoints', category: 'technical', severity: 'medium', probability: 35, impact: 80, riskScore: 28, mitigation: 'Abstraction layer over AI providers, vendor contracts, multi-provider fallback (Anthropic, Gemini)', contingency: 'Provider migration plan documented', owner: 'Architect', status: 'open' },
+    { id: 'R006', title: 'AI hallucination in proposals', description: 'GPT generates factually incorrect content in proposals', category: 'technical', severity: 'medium', probability: 45, impact: 75, riskScore: 34, mitigation: 'Human review gate before export, quality scoring system, RAG with source documents', contingency: 'Manual review SLA defined for high-value proposals', owner: 'QA Lead', status: 'mitigated' },
+    { id: 'R007', title: 'Cloud infrastructure downtime', description: 'AWS outages affecting platform availability', category: 'technical', severity: 'medium', probability: 20, impact: 85, riskScore: 17, mitigation: 'Multi-AZ deployment, auto-failover, RTO < 4 hours DR plan', contingency: 'Incident response playbook, status page', owner: 'DevOps', status: 'open' },
+    { id: 'R008', title: 'Integration complexity', description: 'Legacy system integrations more complex than estimated', category: 'technical', severity: 'low', probability: 25, impact: 50, riskScore: 13, mitigation: 'API-first design, contract testing, early integration spikes in sprint 1', contingency: 'Additional 2 weeks buffer in Phase 3', owner: 'Tech Lead', status: 'open' },
+  ],
+  riskSummary: { totalRisks: 8, criticalCount: 0, highCount: 3, mediumCount: 4, lowCount: 1, overallRiskLevel: 'Medium-High', topRiskAreas: ['Technical', 'Project Management', 'Compliance'] },
+};
+
+const SEV_CONFIG = {
+  critical: { color: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300', dot: 'bg-red-500' },
+  high: { color: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300', dot: 'bg-orange-500' },
+  medium: { color: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300', dot: 'bg-amber-500' },
+  low: { color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300', dot: 'bg-emerald-500' },
+};
+
+export default function RiskDashboardPage() {
+  const { projectId } = useParams();
+  const [data, setData] = useState(MOCK_RISKS);
+  const [filter, setFilter] = useState<string>('all');
+
+  useEffect(() => {
+    if (!projectId) return;
+    api.get(`/agents/${projectId}/outputs`)
+      .then(({ data: d }) => { if (d.data?.risk) setData(d.data.risk); })
+      .catch(() => {});
+  }, [projectId]);
+
+  const filtered = filter === 'all' ? data.risks : data.risks.filter((r) => r.severity === filter);
+
+  return (
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold">Risk Dashboard</h1>
+          <p className="text-sm text-muted-foreground">Generated by Risk Analysis Agent · Overall: <span className="font-medium text-amber-600">{data.riskSummary.overallRiskLevel}</span></p>
+        </div>
+        <div className="flex gap-1.5">
+          {['all', 'high', 'medium', 'low'].map((f) => (
+            <button key={f} onClick={() => setFilter(f)}
+              className={cn('px-3 py-1 rounded-lg text-xs font-medium transition-colors capitalize',
+                filter === f ? 'bg-indigo-600 text-white' : 'bg-muted text-muted-foreground hover:text-foreground')}>
+              {f}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-4 gap-4">
+        {[
+          { label: 'Total Risks', value: data.riskSummary.totalRisks, icon: ShieldAlert, color: 'text-indigo-600' },
+          { label: 'High Severity', value: data.riskSummary.highCount, icon: AlertTriangle, color: 'text-orange-600' },
+          { label: 'Medium Risks', value: data.riskSummary.mediumCount, icon: Info, color: 'text-amber-600' },
+          { label: 'Low / Mitigated', value: data.riskSummary.lowCount + data.risks.filter(r => r.status === 'mitigated').length, icon: ShieldCheck, color: 'text-emerald-600' },
+        ].map((m) => (
+          <div key={m.label} className="section-card flex items-start gap-3">
+            <div className={`w-9 h-9 rounded-lg bg-muted flex items-center justify-center flex-shrink-0 ${m.color}`}>
+              <m.icon className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium">{m.label}</p>
+              <p className="text-xl font-semibold mt-0.5">{m.value}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Risk Register */}
+      <div className="section-card">
+        <h2 className="text-sm font-semibold mb-4">Risk Register</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="text-left pb-3 font-medium text-muted-foreground">Risk</th>
+                <th className="text-center pb-3 font-medium text-muted-foreground w-20">Severity</th>
+                <th className="text-center pb-3 font-medium text-muted-foreground w-20">Probability</th>
+                <th className="text-center pb-3 font-medium text-muted-foreground w-16">Score</th>
+                <th className="text-left pb-3 font-medium text-muted-foreground">Mitigation</th>
+                <th className="text-center pb-3 font-medium text-muted-foreground w-20">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {filtered.map((risk) => {
+                const sev = SEV_CONFIG[risk.severity as keyof typeof SEV_CONFIG] || SEV_CONFIG.low;
+                return (
+                  <tr key={risk.id} className="hover:bg-muted/50 transition-colors">
+                    <td className="py-3 pr-3">
+                      <div className="flex items-start gap-2">
+                        <div className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${sev.dot}`} />
+                        <div>
+                          <p className="font-medium text-foreground">{risk.title}</p>
+                          <p className="text-muted-foreground mt-0.5">{risk.description}</p>
+                          <span className="tag bg-muted text-muted-foreground text-[9px] mt-1 capitalize">{risk.category}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 text-center">
+                      <span className={`tag text-[10px] capitalize ${sev.color}`}>{risk.severity}</span>
+                    </td>
+                    <td className="py-3 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <span className="font-mono font-medium">{risk.probability}%</span>
+                        <div className="w-12 h-1.5 bg-muted rounded-full overflow-hidden">
+                          <div className="h-full bg-amber-500 rounded-full" style={{ width: `${risk.probability}%` }} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 text-center">
+                      <span className={`font-bold ${risk.riskScore >= 50 ? 'text-red-600' : risk.riskScore >= 30 ? 'text-amber-600' : 'text-emerald-600'}`}>
+                        {risk.riskScore}
+                      </span>
+                    </td>
+                    <td className="py-3 pr-3 text-muted-foreground leading-relaxed">{risk.mitigation}</td>
+                    <td className="py-3 text-center">
+                      <span className={`tag text-[10px] capitalize ${risk.status === 'mitigated' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'}`}>
+                        {risk.status}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

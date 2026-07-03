@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 248 250 252;
+    --foreground: 15 23 42;
+    --card: 255 255 255;
+    --card-foreground: 15 23 42;
+    --primary: 239 68 68;
+    --primary-foreground: 255 255 255;
+    --secondary: 241 245 249;
+    --secondary-foreground: 15 23 42;
+    --muted: 241 245 249;
+    --muted-foreground: 100 116 139;
+    --accent: 241 245 249;
+    --accent-foreground: 15 23 42;
+    --destructive: 239 68 68;
+    --destructive-foreground: 255 255 255;
+    --border: 226 232 240;
+    --input: 226 232 240;
+    --ring: 79 70 229;
+    --radius: 0.5rem;
+
+    /* Brand */
+    --brand: 79 70 229;
+    --brand-soft: 238 242 255;
+    --brand-dark: 30 27 75;
+  }
+
+  .dark {
+    --background: 15 18 30;
+    --foreground: 226 232 240;
+    --card: 26 29 46;
+    --card-foreground: 226 232 240;
+    --muted: 30 41 59;
+    --muted-foreground: 148 163 184;
+    --border: 51 65 85;
+    --input: 51 65 85;
+    --brand-soft: 30 27 75;
+  }
+
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "rlig" 1, "calt" 1; }
+  
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
+}
+
+@layer components {
+  .sidebar-item {
+    @apply flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground
+           hover:bg-muted hover:text-foreground transition-all duration-150 cursor-pointer;
+  }
+  .sidebar-item.active {
+    @apply bg-[hsl(var(--brand-soft))] text-[hsl(var(--brand))] font-semibold;
+  }
+  .metric-card {
+    @apply bg-muted rounded-lg p-4 space-y-1;
+  }
+  .section-card {
+    @apply bg-card border rounded-xl p-5 shadow-sm;
+  }
+  .agent-bar {
+    @apply h-1.5 rounded-full bg-muted overflow-hidden;
+  }
+  .tag {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium;
+  }
+  .page-enter {
+    @apply animate-fade-in;
+  }
+}
